@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CPDSS — CrCl Calculator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #f4f5f7;
+      --surface:  #ffffff;
+      --border:   #dde1e7;
+      --border2:  #c1c7d0;
+      --text:     #1a202c;
+      --muted:    #6b7280;
+      --accent:   #1d4ed8;
+      --accent-h: #1e40af;
+      --success:  #15803d;
+      --success-bg: #f0fdf4;
+      --success-border: #bbf7d0;
+      --warn:     #b45309;
+      --warn-bg:  #fffbeb;
+      --warn-border: #fde68a;
+      --danger:   #b91c1c;
+      --danger-bg:#fef2f2;
+      --danger-border:#fecaca;
+      --font:     'Segoe UI', system-ui, -apple-system, sans-serif;
+      --mono:     'Cascadia Code', 'Fira Code', 'Courier New', monospace;
+      --radius:   10px;
+      --shadow:   0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
+      --shadow-md:0 4px 6px rgba(0,0,0,.07), 0 2px 4px rgba(0,0,0,.06);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg:      #0f1117;
+        --surface: #1a1d27;
+        --border:  #2d3244;
+        --border2: #3d4460;
+        --text:    #e2e8f0;
+        --muted:   #8892a4;
+        --accent:  #60a5fa;
+        --accent-h:#93c5fd;
+        --success: #4ade80;
+        --success-bg: #052e16;
+        --success-border:#166534;
+        --warn:    #fbbf24;
+        --warn-bg: #1c1200;
+        --warn-border:#92400e;
+        --danger:  #f87171;
+        --danger-bg:#1c0505;
+        --danger-border:#7f1d1d;
+        --shadow:  0 1px 3px rgba(0,0,0,.4);
+        --shadow-md:0 4px 6px rgba(0,0,0,.4);
+      }
+    }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+    .logo-icon {
+      width: 32px; height: 32px; border-radius: 8px;
+      background: var(--accent); display: flex; align-items: center;
+      justify-content: center; font-size: 16px;
+    }
+    .logo-text { font-size: 15px; font-weight: 600; color: var(--text); }
+    .logo-sub  { font-size: 11px; color: var(--muted); margin-top: -2px; }
+    .header-badge {
+      font-size: 11px; padding: 3px 10px; border-radius: 99px;
+      background: var(--warn-bg); color: var(--warn);
+      border: 1px solid var(--warn-border); font-weight: 500;
+    }
+
+    /* ── Main layout ── */
+    main {
+      flex: 1;
+      max-width: 900px;
+      width: 100%;
+      margin: 2rem auto;
+      padding: 0 1.5rem;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+      align-items: start;
+    }
+    @media (max-width: 680px) { main { grid-template-columns: 1fr; } }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .card-header {
+      padding: 1rem 1.25rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .card-title { font-size: 14px; font-weight: 600; color: var(--text); }
+    .card-sub   { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .card-body  { padding: 1.25rem; }
+
+    /* ── Form ── */
+    .field { margin-bottom: 1rem; }
+    .field:last-child { margin-bottom: 0; }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      margin-bottom: 5px;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+    input[type="number"], input[type="text"], select {
+      width: 100%;
+      padding: 8px 11px;
+      font-size: 14px;
+      font-family: var(--font);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--bg);
+      color: var(--text);
+      transition: border-color .15s, box-shadow .15s;
+      -moz-appearance: textfield;
+    }
+    input::-webkit-outer-spin-button,
+    input::-webkit-inner-spin-button { -webkit-appearance: none; }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(29,78,216,.15);
+    }
+    input.err { border-color: var(--danger); }
+
+    .sex-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .sex-opt   { position: relative; }
+    .sex-opt input[type="radio"] { position: absolute; opacity: 0; width: 0; height: 0; }
+    .sex-label {
+      display: block; text-align: center; padding: 8px;
+      border: 1px solid var(--border); border-radius: 7px;
+      cursor: pointer; font-size: 14px; font-weight: 500;
+      transition: all .15s; background: var(--bg); color: var(--text);
+      text-transform: none; letter-spacing: 0;
+    }
+    .sex-opt input:checked + .sex-label {
+      border-color: var(--accent); background: var(--success-bg);
+      color: var(--accent);
+    }
+
+    .submit-btn {
+      width: 100%;
+      margin-top: 1.25rem;
+      padding: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      font-family: var(--font);
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background .15s, transform .1s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .submit-btn:hover   { background: var(--accent-h); }
+    .submit-btn:active  { transform: scale(0.98); }
+    .submit-btn:disabled{ opacity: .6; cursor: not-allowed; }
+
+    /* ── Results ── */
+    .result-placeholder {
+      height: 100%;
+      min-height: 320px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      gap: 10px;
+      text-align: center;
+      padding: 2rem;
+    }
+    .result-placeholder .icon { font-size: 40px; opacity: .4; }
+    .result-placeholder p { font-size: 13px; line-height: 1.5; }
+
+    .result-content { display: none; }
+    .result-content.show { display: block; }
+
+    .crcl-hero {
+      text-align: center;
+      padding: 1.5rem 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .crcl-label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 4px; }
+    .crcl-value { font-size: 48px; font-weight: 700; line-height: 1; }
+    .crcl-unit  { font-size: 14px; color: var(--muted); margin-top: 4px; }
+
+    .severity-normal   { color: var(--success); }
+    .severity-mild     { color: #0891b2; }
+    .severity-moderate { color: var(--warn); }
+    .severity-severe   { color: #d97706; }
+    .severity-kidney_failure { color: var(--danger); }
+
+    .interp-box {
+      margin: 1rem 1.25rem;
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .interp-box.normal        { background: var(--success-bg); border: 1px solid var(--success-border); }
+    .interp-box.mild          { background: #ecfeff; border: 1px solid #a5f3fc; }
+    .interp-box.moderate      { background: var(--warn-bg); border: 1px solid var(--warn-border); }
+    .interp-box.severe        { background: #fff7ed; border: 1px solid #fed7aa; }
+    .interp-box.kidney_failure{ background: var(--danger-bg); border: 1px solid var(--danger-border); }
+    @media (prefers-color-scheme: dark) {
+      .interp-box.mild { background: #042f2e; border-color: #0e7490; }
+      .interp-box.severe { background: #1c0a00; border-color: #9a3412; }
+    }
+    .interp-stage { font-weight: 600; margin-bottom: 3px; }
+    .interp-desc  { color: var(--muted); }
+
+    .detail-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 0 1.25rem 1.25rem;
+    }
+    .detail-item {
+      background: var(--bg);
+      border-radius: 7px;
+      padding: 10px 12px;
+    }
+    .detail-key { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+    .detail-val { font-size: 15px; font-weight: 600; color: var(--text); margin-top: 2px; }
+
+    .formula-note {
+      padding: 0 1.25rem 1rem;
+      font-size: 11px;
+      color: var(--muted);
+      font-family: var(--mono);
+      line-height: 1.6;
+    }
+
+    /* ── Error toast ── */
+    .error-box {
+      display: none;
+      margin: 0 1.25rem 1rem;
+      padding: 10px 14px;
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      border-radius: 8px;
+      font-size: 13px;
+      color: var(--danger);
+    }
+    .error-box.show { display: block; }
+
+    /* ── Gauge bar ── */
+    .gauge-wrap { padding: 0 1.25rem 1rem; }
+    .gauge-label { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+    .gauge-track {
+      height: 8px; border-radius: 99px;
+      background: linear-gradient(to right, #15803d 0%, #0891b2 30%, #b45309 60%, #d97706 80%, #b91c1c 100%);
+      position: relative;
+    }
+    .gauge-thumb {
+      position: absolute;
+      top: -4px;
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      background: var(--surface);
+      border: 2px solid var(--text);
+      transform: translateX(-50%);
+      transition: left .4s ease;
+    }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center;
+      padding: 1.5rem;
+      font-size: 12px;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+    }
+    .disclaimer {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 12px;
+      color: var(--warn);
+      max-width: 900px;
+      margin: 0 auto 1.5rem;
+      text-align: center;
+    }
+
+    /* ── Loading spinner ── */
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      display: none;
+    }
+    .spinner.show { display: block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<header>
+  <a class="logo" href="/">
+    <div class="logo-icon">⚕</div>
+    <div>
+      <div class="logo-text">CPDSS</div>
+      <div class="logo-sub">Pharmacology Decision Support</div>
+    </div>
+  </a>
+  <span class="header-badge">Educational Use Only</span>
+</header>
+
+<main>
+  <!-- ── Input form ── -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Cockcroft-Gault Calculator</div>
+      <div class="card-sub">Estimates creatinine clearance (CrCl) in mL/min</div>
+    </div>
+    <div class="card-body">
+      <div class="field">
+        <label>Patient ID <span style="font-weight:400;text-transform:none">(optional)</span></label>
+        <input type="text" id="patient-id" placeholder="e.g. PT-00123" maxlength="64">
+      </div>
+
+      <div class="field">
+        <label>Age <span style="font-weight:400;text-transform:none">(years)</span></label>
+        <input type="number" id="age" placeholder="e.g. 55" min="1" max="119" step="1">
+      </div>
+
+      <div class="field">
+        <label>Weight <span style="font-weight:400;text-transform:none">(kg)</span></label>
+        <input type="number" id="weight" placeholder="e.g. 70" min="1" max="499" step="0.5">
+      </div>
+
+      <div class="field">
+        <label>Serum Creatinine <span style="font-weight:400;text-transform:none">(mg/dL)</span></label>
+        <input type="number" id="scr" placeholder="e.g. 1.0" min="0.01" max="49" step="0.01">
+      </div>
+
+      <div class="field">
+        <label>Biological sex</label>
+        <div class="sex-group">
+          <div class="sex-opt">
+            <input type="radio" id="sex-m" name="sex" value="M" checked>
+            <label class="sex-label" for="sex-m">♂ Male</label>
+          </div>
+          <div class="sex-opt">
+            <input type="radio" id="sex-f" name="sex" value="F">
+            <label class="sex-label" for="sex-f">♀ Female</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="error-box" id="error-box"></div>
+
+      <button class="submit-btn" id="calc-btn" onclick="calculate()">
+        <span id="btn-text">Calculate CrCl</span>
+        <div class="spinner" id="spinner"></div>
+      </button>
+    </div>
+  </div>
+
+  <!-- ── Results panel ── -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Result</div>
+      <div class="card-sub" id="result-time">—</div>
+    </div>
+
+    <div class="result-placeholder" id="placeholder">
+      <div class="icon">🧪</div>
+      <p>Enter patient data and press <strong>Calculate</strong> to see the CrCl estimate and CKD staging.</p>
+    </div>
+
+    <div class="result-content" id="result-content">
+      <div class="crcl-hero">
+        <div class="crcl-label">Creatinine Clearance</div>
+        <div class="crcl-value" id="crcl-value">—</div>
+        <div class="crcl-unit">mL/min</div>
+      </div>
+
+      <div class="gauge-wrap">
+        <div class="gauge-label">Severity scale</div>
+        <div class="gauge-track">
+          <div class="gauge-thumb" id="gauge-thumb" style="left:50%"></div>
+        </div>
+      </div>
+
+      <div class="interp-box" id="interp-box">
+        <div class="interp-stage" id="interp-stage">—</div>
+        <div class="interp-desc"  id="interp-desc">—</div>
+      </div>
+
+      <div class="detail-grid">
+        <div class="detail-item">
+          <div class="detail-key">Age</div>
+          <div class="detail-val" id="d-age">—</div>
+        </div>
+        <div class="detail-item">
+          <div class="detail-key">Weight</div>
+          <div class="detail-val" id="d-weight">—</div>
+        </div>
+        <div class="detail-item">
+          <div class="detail-key">SCr</div>
+          <div class="detail-val" id="d-scr">—</div>
+        </div>
+        <div class="detail-item">
+          <div class="detail-key">Sex</div>
+          <div class="detail-val" id="d-sex">—</div>
+        </div>
+      </div>
+
+      <div class="formula-note" id="formula-note"></div>
+    </div>
+  </div>
+</main>
+
+<div class="disclaimer">
+  ⚠️ <strong>Disclaimer:</strong> This tool is for educational and research purposes only.
+  Do not use for clinical decision-making without qualified physician verification.
+</div>
+
+<footer>
+  CPDSS v1.0 · Cockcroft-Gault Formula · All calculations logged for audit.
+</footer>
+
+<script>
+  const severityColors = {
+    normal:         'severity-normal',
+    mild:           'severity-mild',
+    moderate:       'severity-moderate',
+    severe:         'severity-severe',
+    kidney_failure: 'severity-kidney_failure',
+  };
+
+  // Map severity → gauge position (0–100%)
+  const gaugePos = {
+    normal: 8,
+    mild: 28,
+    moderate: 55,
+    severe: 75,
+    kidney_failure: 92,
+  };
+
+  function showError(msg) {
+    const box = document.getElementById('error-box');
+    box.textContent = msg;
+    box.classList.add('show');
+  }
+
+  function hideError() {
+    document.getElementById('error-box').classList.remove('show');
+  }
+
+  function setLoading(on) {
+    const btn = document.getElementById('calc-btn');
+    const txt = document.getElementById('btn-text');
+    const sp  = document.getElementById('spinner');
+    btn.disabled = on;
+    txt.textContent = on ? 'Calculating…' : 'Calculate CrCl';
+    sp.classList.toggle('show', on);
+  }
+
+  async function calculate() {
+    hideError();
+
+    const age    = parseFloat(document.getElementById('age').value);
+    const weight = parseFloat(document.getElementById('weight').value);
+    const scr    = parseFloat(document.getElementById('scr').value);
+    const sex    = document.querySelector('input[name="sex"]:checked').value;
+    const pid    = document.getElementById('patient-id').value.trim() || null;
+
+    // Basic client-side checks
+    if (isNaN(age) || isNaN(weight) || isNaN(scr)) {
+      showError('Please fill in all required fields (age, weight, serum creatinine).');
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const res = await fetch('/api/calculate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ patient_id: pid, age, weight, scr, sex }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        showError(data.detail || 'An error occurred. Please try again.');
+        setLoading(false);
+        return;
+      }
+
+      renderResult(data, { age, weight, scr, sex });
+    } catch (err) {
+      showError('Could not reach the server. Is the backend running?');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function renderResult(data, inputs) {
+    const { crcl, interpretation, timestamp } = data;
+    const sev = interpretation.severity;
+
+    document.getElementById('placeholder').style.display = 'none';
+    const rc = document.getElementById('result-content');
+    rc.classList.add('show');
+
+    // CrCl value
+    const valEl = document.getElementById('crcl-value');
+    valEl.textContent = crcl.toFixed(2);
+    valEl.className = 'crcl-value ' + (severityColors[sev] || '');
+
+    // Timestamp
+    document.getElementById('result-time').textContent =
+      new Date(timestamp + 'Z').toLocaleTimeString();
+
+    // Gauge
+    document.getElementById('gauge-thumb').style.left = (gaugePos[sev] || 50) + '%';
+
+    // Interpretation box
+    const box = document.getElementById('interp-box');
+    box.className = 'interp-box ' + sev;
+    document.getElementById('interp-stage').textContent = interpretation.stage;
+    document.getElementById('interp-desc').textContent  = interpretation.description;
+
+    // Detail grid
+    document.getElementById('d-age').textContent    = inputs.age + ' yr';
+    document.getElementById('d-weight').textContent = inputs.weight + ' kg';
+    document.getElementById('d-scr').textContent    = inputs.scr + ' mg/dL';
+    document.getElementById('d-sex').textContent    = inputs.sex === 'M' ? 'Male' : 'Female';
+
+    // Formula note
+    const multiplier = inputs.sex === 'M' ? '' : ' × 0.85';
+    document.getElementById('formula-note').textContent =
+      `CrCl = (140 − ${inputs.age}) × ${inputs.weight} / (72 × ${inputs.scr})${multiplier} = ${crcl.toFixed(2)} mL/min`;
+  }
+
+  // Allow Enter key to submit
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter') calculate();
+  });
+</script>
+</body>
+</html>

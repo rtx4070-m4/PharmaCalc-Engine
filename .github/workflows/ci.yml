@@ -1,0 +1,116 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # ── Unit & polyglot tests ─────────────────────────────────────────────────
+  test:
+    name: Tests (Python + polyglot validators)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Install R and Ruby
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y r-base ruby
+
+      - name: Install Python dependencies
+        run: pip install -r backend/requirements.txt pytest pytest-asyncio
+
+      - name: Run unit tests
+        run: pytest tests/test_calculator.py -v
+
+      - name: Run polyglot consistency tests (strict)
+        run: python3 tests/test_consistency.py --strict
+
+  # ── Docker build & smoke test ─────────────────────────────────────────────
+  docker:
+    name: Docker stack smoke test
+    runs-on: ubuntu-latest
+    needs: test
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Copy env file
+        run: cp .env.example .env
+
+      - name: Build and start stack
+        run: docker-compose up --build -d
+
+      - name: Wait for services to be healthy
+        run: |
+          echo "Waiting for backend..."
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8000/health > /dev/null; then
+              echo "Backend healthy after ${i}s"
+              break
+            fi
+            sleep 2
+          done
+
+      - name: Smoke test — health endpoint
+        run: |
+          curl -sf http://localhost:8000/health | python3 -c "
+          import sys, json
+          d = json.load(sys.stdin)
+          assert d['status'] == 'healthy', f'Unexpected status: {d}'
+          print('Health check passed:', d)
+          "
+
+      - name: Smoke test — calculate endpoint
+        run: |
+          curl -sf -X POST http://localhost:8000/calculate \
+            -H 'Content-Type: application/json' \
+            -d '{"age":55,"weight":70,"scr":1.0,"sex":"M"}' \
+          | python3 -c "
+          import sys, json
+          d = json.load(sys.stdin)
+          assert d['status'] == 'success', f'Bad status: {d}'
+          assert d['crcl'] == 82.64, f'Wrong CrCl: {d[\"crcl\"]}'
+          print('Calculate check passed: CrCl =', d['crcl'], 'mL/min')
+          "
+
+      - name: Smoke test — reject invalid input
+        run: |
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            -X POST http://localhost:8000/calculate \
+            -H 'Content-Type: application/json' \
+            -d '{"age":999,"weight":70,"scr":1.0,"sex":"M"}')
+          [ "$STATUS" = "422" ] && echo "Validation rejection works (HTTP 422)" \
+            || (echo "Expected 422, got $STATUS" && exit 1)
+
+      - name: Smoke test — frontend is served
+        run: |
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost/)
+          [ "$STATUS" = "200" ] && echo "Frontend OK (HTTP 200)" \
+            || (echo "Expected 200, got $STATUS" && exit 1)
+
+      - name: Tear down
+        if: always()
+        run: docker-compose down -v
